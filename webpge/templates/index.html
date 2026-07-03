@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop Yield Prediction</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&display=swap" rel="stylesheet">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <h1>Harvest<span>Predict</span></h1>
+            <p>Advanced Machine Learning for Agricultural Intelligence</p>
+        </header>
+
+        <main>
+            <div class="card glass">
+                <form id="predictionForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="area">Country / Area</label>
+                            <select id="area" name="area" required>
+                                <option value="" disabled selected>Select Area</option>
+                                {% if data and data.areas %}
+                                {% for area in data.areas %}
+                                <option value="{{ area }}">{{ area }}</option>
+                                {% endfor %}
+                                {% else %}
+                                <option value="India">India</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="item">Crop Type</label>
+                            <select id="item" name="item" required>
+                                <option value="" disabled selected>Select Crop</option>
+                                {% if data and data['items'] %}
+                                {% for item in data['items'] %}
+                                <option value="{{ item }}">{{ item }}</option>
+                                {% endfor %}
+                                {% else %}
+                                <option value="Potatoes">Potatoes</option>
+                                {% endif %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="year">Year</label>
+                            <input type="number" id="year" name="year" value="2013" min="1900" max="2100" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="rain">Avg Annual Rainfall (mm)</label>
+                            <input type="number" id="rain" name="rain" value="1000" step="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="pesticides">Pesticides Used (tonnes)</label>
+                            <input type="number" id="pesticides" name="pesticides" value="50000" step="0.01" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="temp">Avg Temperature (°C)</label>
+                            <input type="number" id="temp" name="temp" value="25" step="0.01" required>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button type="submit" id="predictBtn">Generate Prediction</button>
+                        <button type="button" id="loadSampleBtn" class="secondary-btn">Load Sample Data</button>
+                    </div>
+                </form>
+
+                <div id="result" class="result-container hidden">
+                    <h3>Predicted Yield</h3>
+                    <div class="prediction-value">
+                        <span id="predictionResult">0.00</span>
+                        <span class="unit">hg/ha</span>
+                    </div>
+                </div>
+
+                <div id="loader" class="loader hidden"></div>
+                <div id="error" class="error-message hidden"></div>
+            </div>
+        </main>
+
+        <footer>
+            <p>&copy; 2026 HarvestPredict Intelligence System. All rights reserved.</p>
+        </footer>
+    </div>
+
+    <script>
+        document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+            try {
+                const response = await fetch('/sample');
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('area').value = data.Area;
+                    document.getElementById('item').value = data.Item;
+                    document.getElementById('year').value = data.Year;
+                    document.getElementById('rain').value = data.average_rain_fall_mm_per_year;
+                    document.getElementById('pesticides').value = data.pesticides_tonnes;
+                    document.getElementById('temp').value = data.avg_temp;
+                }
+            } catch (err) {
+                console.error('Error loading sample data:', err);
+            }
+        });
+
+        document.getElementById('predictionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const btn = document.getElementById('predictBtn');
+            const loader = document.getElementById('loader');
+            const result = document.getElementById('result');
+            const error = document.getElementById('error');
+            const predictionSpan = document.getElementById('predictionResult');
+
+            // Reset UI
+            btn.disabled = true;
+            loader.classList.remove('hidden');
+            result.classList.add('hidden');
+            error.classList.add('hidden');
+
+            const formData = {
+                area: document.getElementById('area').value,
+                item: document.getElementById('item').value,
+                year: document.getElementById('year').value,
+                rain: document.getElementById('rain').value,
+                pesticides: document.getElementById('pesticides').value,
+                temp: document.getElementById('temp').value
+            };
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    predictionSpan.innerText = data.prediction.toLocaleString(undefined, {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                    });
+                    result.classList.remove('hidden');
+                } else {
+                    error.innerText = data.error || 'Prediction failed. Please try again.';
+                    error.classList.remove('hidden');
+                }
+            } catch (err) {
+                error.innerText = 'Network error. Please ensure the server is running.';
+                error.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                loader.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+
+</html>
